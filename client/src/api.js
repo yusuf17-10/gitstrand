@@ -1,3 +1,10 @@
+function getErrorMessage(data, fallback) {
+  if (typeof data?.error === 'string') return data.error;
+  if (typeof data?.error?.message === 'string') return data.error.message;
+  if (typeof data?.message === 'string') return data.message;
+  return fallback;
+}
+
 export async function api(path, { method = 'GET', body } = {}) {
   const token = localStorage.getItem('token');
   let response;
@@ -24,7 +31,7 @@ export async function api(path, { method = 'GET', body } = {}) {
     }
   }
   if (!response.ok) {
-    throw new Error(data.error || 'Request failed');
+    throw new Error(getErrorMessage(data, 'Request failed'));
   }
   return data;
 }
@@ -46,7 +53,7 @@ export async function downloadFile(path, fileName) {
   }
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new Error(data.error || 'Could not download document');
+    throw new Error(getErrorMessage(data, 'Could not download document'));
   }
 
   const url = window.URL.createObjectURL(await response.blob());
