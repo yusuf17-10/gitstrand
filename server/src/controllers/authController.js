@@ -4,6 +4,7 @@ const { z } = require('zod');
 const User = require('../models/User');
 const { HttpError, parseOrThrow } = require('../httpError');
 const { presentUser } = require('../lib/present');
+const { issueOtp } = require('../lib/otp');
 
 const registerSchema = z
   .object({
@@ -24,6 +25,15 @@ const registerSchema = z
     }
   });
 
+const sendOtpSchema = z.object({
+  email: z
+    .string({ message: 'Email is required' })
+    .trim()
+    .toLowerCase()
+    .max(254, 'Enter a valid email')
+    .email('Enter a valid email'),
+});
+
 const loginSchema = z.object({
   phone: z.string().trim().regex(/^\d{10}$/, 'Phone must be 10 digits'),
   password: z.string().min(1, 'Password is required'),
@@ -36,6 +46,13 @@ function signToken(user) {
   return jwt.sign({ id: user._id.toString(), role: user.role }, process.env.JWT_SECRET, {
     expiresIn: '7d',
   });
+}
+
+async function sendOtp(req, res) {
+  const { email } = parseOrThrow(sendOtpSchema, req.body);
+  if (await User.exists({ email })) throw new HttpError(409, 'Email already registered');
+  await issueOtp({ email, purpose: 'signup' });
+  res.json({ message: 'Verification code sent' });
 }
 
 async function register(req, res) {
@@ -79,4 +96,4 @@ function me(req, res) {
   res.json(presentUser(req.user, { includePhone: true }));
 }
 
-module.exports = { register, login, me };
+module.exports = { sendOtp, register, login, me };
