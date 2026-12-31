@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { Banner, Field, Layout, Loading } from '../components';
-
+import { cleanPhone } from '../format';
 export default function Login() {
   const { user, loading, login } = useAuth();
   const navigate = useNavigate();
@@ -57,7 +57,7 @@ export default function Login() {
           <Banner message={error} />
           <form className="form" onSubmit={onSubmit}>
             <Field label="Phone number">
-              <input inputMode="numeric" autoComplete="tel" pattern="\d{10}" maxLength={10} placeholder="10-digit phone number" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+              <input inputMode="numeric" autoComplete="tel" pattern="\d{10}" placeholder="10-digit phone number" value={phone} onChange={(e) => setPhone(cleanPhone(e.target.value))} required />
             </Field>
             <Field label="Password">
               <input type="password" autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(e) => setPassword(e.target.value)} required />

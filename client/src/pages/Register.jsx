@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { Banner, Field, Layout, Loading } from '../components';
+import { cleanPhone } from '../format';
 
 const RESEND_SECONDS = 60;
 
@@ -153,7 +154,7 @@ export default function Register() {
               <input autoComplete="name" placeholder="Your name" value={form.name} onChange={(e) => setField('name', e.target.value)} required />
             </Field>
             <Field label="Phone number">
-              <input inputMode="numeric" autoComplete="tel" pattern="\d{10}" maxLength={10} placeholder="10-digit phone number" value={form.phone} onChange={(e) => setField('phone', e.target.value)} required />
+              <input inputMode="numeric" autoComplete="tel" pattern="\d{10}" placeholder="10-digit phone number" value={form.phone} onChange={(e) => setField('phone', cleanPhone(e.target.value))} required />
             </Field>
             <div className="email-verify">
               <div className="email-row">
