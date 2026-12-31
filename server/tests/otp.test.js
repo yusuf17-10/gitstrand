@@ -1,4 +1,5 @@
-const { request, app } = require('./helpers');
+const bcrypt = require('bcryptjs');
+const { request, app, bearer, worker, getOtp, register } = require('./helpers');
 const { sendOtpEmail } = require('../src/lib/email');
 const { consumeOtp } = require('../src/lib/otp');
 const Otp = require('../src/models/Otp');
@@ -115,7 +116,105 @@ describe('checking a code', () => {
   });
 });
 
+describe('signing up with a code', () => {
+  const details = { ...worker('9000000011', 'Meera'), email };
+
+  function signUp(body) {
+    return request(app).post('/api/auth/register').send(body);
+  }
+
+  test('the right code creates the user, who then logs in with phone and password', async () => {
+    const otp = await getOtp(email);
+    const res = await signUp({ ...details, email: ' MEERA@example.com ', otp });
+    expect(res.status).toBe(201);
+    expect(res.body.token).toBeTruthy();
+    expect(JSON.stringify(res.body)).not.toContain(email);
+    expect((await User.findOne({ phone: details.phone })).email).toBe(email);
+    expect(await Otp.countDocuments({ email })).toBe(0);
+
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ phone: details.phone, password: details.password });
+    expect(login.status).toBe(200);
+  });
+
+  test('email and code are required', async () => {
+    const { email: _email, ...noEmail } = details;
+    expect((await signUp({ ...noEmail, otp: '123456' })).body.error).toBe('Email is required');
+    expect((await signUp(details)).body.error).toBe('Verification code is required');
+    expect((await signUp({ ...details, otp: '12345' })).status).toBe(400);
+    expect((await signUp({ ...details, otp: '123456' })).status).toBe(400);
+    expect(await User.countDocuments()).toBe(0);
+  });
+
+  test('a wrong code creates no user, and the right one still works after it', async () => {
+    const otp = await getOtp(email);
+    expect((await signUp({ ...details, otp: wrongCode() })).status).toBe(400);
+    expect(await User.countDocuments()).toBe(0);
+    expect((await signUp({ ...details, otp })).status).toBe(201);
+  });
+
+  test('an expired code creates no user', async () => {
+    const otp = await getOtp(email);
+    await Otp.updateOne({ email }, { expiresAt: new Date(Date.now() - 1000) });
+    expect((await signUp({ ...details, otp })).status).toBe(400);
+    expect(await User.countDocuments()).toBe(0);
+  });
+
+  test('five wrong codes block the right one', async () => {
+    const otp = await getOtp(email);
+    for (let i = 0; i < 5; i += 1) {
+      expect((await signUp({ ...details, otp: wrongCode() })).status).toBe(400);
+    }
+    expect((await signUp({ ...details, otp })).status).toBe(429);
+    expect(await User.countDocuments()).toBe(0);
+  });
+
+  test('a code sent to one email does not work for another', async () => {
+    const otp = await getOtp(email);
+    expect((await signUp({ ...details, email: 'other@example.com', otp })).status).toBe(400);
+    expect(await User.countDocuments()).toBe(0);
+  });
+
+  test('a taken phone number does not use up the code', async () => {
+    await register(worker('9000000012'));
+    const otp = await getOtp(email);
+    const taken = await signUp({ ...details, phone: '9000000012', otp });
+    expect(taken.status).toBe(409);
+    expect(taken.body.error).toBe('Phone number already registered');
+    expect((await signUp({ ...details, otp })).status).toBe(201);
+  });
+
+  test('a taken email is rejected', async () => {
+    await register(details);
+    const res = await signUp({ ...details, phone: '9000000012', otp: '123456' });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe('Email already registered');
+  });
+
+  test('two simultaneous signups with one code create one user', async () => {
+    const otp = await getOtp(email);
+    const results = await Promise.all([
+      signUp({ ...details, otp }),
+      signUp({ ...details, phone: '9000000012', otp }),
+    ]);
+    expect(results.filter((res) => res.status === 201)).toHaveLength(1);
+    expect(await User.countDocuments()).toBe(1);
+  });
+});
+
 describe('user email', () => {
+  test('old users without an email can still log in', async () => {
+    const passwordHash = await bcrypt.hash('password123', 10);
+    for (const phone of ['9000000011', '9000000012']) {
+      await User.create({ name: 'Old user', phone, passwordHash, role: 'worker' });
+      const login = await request(app).post('/api/auth/login').send({ phone, password: 'password123' });
+      expect(login.status).toBe(200);
+      const me = await request(app).get('/api/auth/me').set(bearer(login.body.token));
+      expect(me.status).toBe(200);
+    }
+  });
+
   test('is unique, but many old users can have none', async () => {
     const base = { name: 'User', passwordHash: 'x', role: 'worker' };
     await User.create({ ...base, phone: '9000000011' });
