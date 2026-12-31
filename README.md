@@ -10,7 +10,7 @@ Payment happens offline. The app only shows the amount.
 
 ## Stack
 
-MongoDB, Express, React (Vite), and Node.js. Phone and password auth uses bcrypt and a JWT. Job location uses the browser Geolocation API and a MongoDB `2dsphere` index. Input is checked with Zod.
+MongoDB, Express, React (Vite), and Node.js. Phone and password auth uses bcrypt and a JWT. Signup codes are emailed with Nodemailer and Gmail. Job location uses the browser Geolocation API and a MongoDB `2dsphere` index. Input is checked with Zod.
 
 ## Setup
 
@@ -28,7 +28,9 @@ npm run dev
 
 3. Open http://localhost:5173. The API listens on http://localhost:5000.
 
-`server/.env` keys: `MONGO_URI`, `JWT_SECRET`, `PORT`, `CLIENT_URL`.
+`server/.env` keys: `MONGO_URI`, `JWT_SECRET`, `PORT`, `CLIENT_URL`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`.
+
+The last two send signup codes. `GMAIL_APP_PASSWORD` is a [Google App Password](https://myaccount.google.com/apppasswords), not the normal account password, and needs 2-Step Verification. When deploying on Vercel, add both to the project's environment variables.
 
 ## Demo accounts
 
@@ -56,7 +58,7 @@ API tests use Jest, Supertest, and an in-memory MongoDB. A local database is not
 
 ## Screens
 
-- Register and log in, with a role choice
+- Register with an emailed code and a role choice, then log in with phone and password
 - Owner: My jobs, Post job, job detail with the applicant queue
 - Worker: Nearby jobs, job detail with Apply, My applications
 - Nearby job cards and job details include a pin that opens the location in Google Maps in a new tab.
@@ -65,10 +67,11 @@ Lists have loading, empty, and error states. If location permission is denied, t
 
 ## API
 
-All routes are under `/api`. Errors are `{ "error": "message" }` with status 400, 401, 403, 404, or 409. Passwords are never returned.
+All routes are under `/api`. Errors are `{ "error": "message" }` with status 400, 401, 403, 404, 409, 429 (too many tries or resends), or 502 (email could not be sent). Passwords and signup codes are never returned.
 
 | Method | Path | Role |
 |---|---|---|
+| POST | `/auth/send-otp` | public |
 | POST | `/auth/register` | public |
 | POST | `/auth/login` | public |
 | GET | `/auth/me` | any |
@@ -88,6 +91,8 @@ All routes are under `/api`. Errors are `{ "error": "message" }` with status 400
 
 ## Rules that matter
 
+- Signup needs a 6-digit code sent to the user's email. A code lasts 10 minutes, works once, allows 5 wrong tries, and can be resent after 60 seconds. Only a hash of it is stored.
+- Each email can have one account. Accounts created before email verification have no email and still work.
 - One job, one worker. Pending applications are ordered by `appliedAt`, earliest first.
 - The owner can approve or reject only the earliest pending application.
 - Approval sets the job to `filled` only if it is still `open` (`findOneAndUpdate`) and rejects every other pending application.

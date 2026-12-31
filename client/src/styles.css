@@ -277,6 +277,11 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 input:hover, select:hover, textarea:hover { border-color: #0f766e; }
 input:focus, select:focus, textarea:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.1); }
 textarea { min-height: 100px; resize: vertical; }
+.email-verify { display: grid; gap: 10px; }
+.email-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; }
+.email-row .btn { min-width: 136px; white-space: nowrap; }
+.email-verify .hint, .field-error { margin: 0; font-size: 0.82rem; }
+.field-error { color: var(--danger); font-weight: 650; }
 .auth-submit { margin-top: 3px; }
 .auth-submit span { margin-left: auto; font-size: 1.15rem; }
 
@@ -511,6 +516,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .promo-kicker { top: 18px; left: 22px; }
   .role-pick { grid-template-columns: 1fr; }
   .role-pick label { min-height: 65px; }
+  .email-row { grid-template-columns: 1fr; }
   .auth-story { padding: 25px; }
   .auth-card { padding: 25px 20px; }
   .card { padding: 16px; }

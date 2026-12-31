@@ -30,20 +30,22 @@ describe('health and auth', () => {
   });
 
   test('rejects bad input, duplicate phones, and missing tokens', async () => {
-    const badPhone = await request(app).post('/api/auth/register').send(worker('123', 'A'));
+    const badPhone = await request(app).post('/api/auth/register').send({ ...worker('123', 'A'), otp: '123456' });
     expect(badPhone.status).toBe(400);
+    expect(badPhone.body.error).toBe('Phone must be 10 digits');
 
-    const individualHirer = await request(app).post('/api/auth/register').send({
+    const individualHirer = await register({
       name: 'Asha',
       phone: '9000000001',
+      email: 'asha@example.com',
       password: 'password123',
       role: 'owner',
     });
-    expect(individualHirer.status).toBe(201);
-    expect(individualHirer.body.user.hirerType).toBe('individual');
+    expect(individualHirer.user.hirerType).toBe('individual');
 
-    const duplicate = await request(app).post('/api/auth/register').send(owner('9000000001'));
+    const duplicate = await request(app).post('/api/auth/register').send({ ...owner('9000000001'), otp: '123456' });
     expect(duplicate.status).toBe(409);
+    expect(duplicate.body.error).toBe('Phone number already registered');
 
     const login = await request(app).post('/api/auth/login').send({
       phone: '9000000001',
