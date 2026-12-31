@@ -29,6 +29,10 @@ export function AuthProvider({ children }) {
     return data.user;
   }
 
+  async function sendOtp(email) {
+    await api('/api/auth/send-otp', { method: 'POST', body: { email } });
+  }
+
   async function register(body) {
     const data = await api('/api/auth/register', { method: 'POST', body });
     localStorage.setItem('token', data.token);
@@ -42,7 +46,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, sendOtp, register, logout }}>
       {children}
     </AuthContext.Provider>
   );
