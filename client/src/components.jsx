@@ -173,7 +173,7 @@ export function JobSummary({ job }) {
         <Status value={job.status} />
       </div>
       {hirer && <p className="shop">{hirer}</p>}
-      <p className="pay">{formatInr(job.payAmount)} <span>total, paid offline</span></p>
+      <p className="pay">{formatInr(job.payAmount)} <span>total, will be paid offline</span></p>
       <p>{job.description}</p>
       <section className="job-requirements" aria-labelledby="requirements-heading">
         <h2 id="requirements-heading">Requirements</h2>
